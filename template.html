@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When the bowl leaves the frame · Xiaotian Li</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;width:min(94%,940px);padding:40px 10px;color:#192d39;background:#f9faf8;font:16px/1.55 system-ui,sans-serif}
+header{border-top:4px solid #173a53;padding-top:18px}header div,small,footer{font:13px/1.6 ui-monospace,monospace;color:#465e70}
+header div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}a{color:#185793}h1,h2{font:normal 44px/1.1 Georgia,serif;letter-spacing:-.02em;margin:27px 0 12px}h2{font-size:26px;margin-top:24px}p{margin:10px 0;max-width:80ch}.intro{font-size:18px}
+.controls{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px 20px}label{font-size:14px;font-weight:600}select{font:inherit;font-weight:400;border:1px solid #b5c6cb;border-radius:5px;padding:8px;background:white;color:inherit;margin-left:5px}
+figure{margin:16px 0;padding:16px 22px;background:white;border:1px solid #dae1e6;border-radius:7px}.row{display:grid;grid-template-columns:60px minmax(95px,1fr) 72px 108px 90px;gap:8px;align-items:center;text-align:right;font-variant-numeric:tabular-nums;font-size:14px;padding:5px 0}.row>span:first-child{text-align:left}.cols{color:#566d7c;font-size:12px}.group{font-size:14px;font-weight:650;margin:8px 0 2px;border-top:1px solid #dce3e5;padding-top:11px}
+.track{height:16px;position:relative;background:linear-gradient(90deg,transparent 49.8%,#adbdc5 49.8% 50.2%,transparent 50.2%)}.track b{position:absolute;height:100%;top:0;border-radius:2px}
+.neg{color:#b13638}.pos{color:#08745a}.note{color:#425863;font-size:14px}figcaption{margin-top:14px}footer{border-top:1px solid #bbcbd1;margin-top:26px;padding:12px 0}
+@media(max-width:650px){body{padding:20px 2px}h1{font-size:34px}figure{padding:11px}.row{grid-template-columns:39px 1fr 50px 74px;gap:5px;font-size:12px}.row span:last-child{display:none}.cols{font-size:10px}label{display:flex;justify-content:space-between;align-items:center;width:100%}.intro{font-size:16px}}
+</style>
+<header><div><a href="https://vxtl.github.io/">Xiaotian Li</a><span>ROBOT LEARNING &nbsp; / &nbsp; LIBERO-SPATIAL</span></div>
+<h1>When the bowl leaves the frame</h1>
+<p class="intro">Turning the camera by +10° reduced success by 6.5 percentage points across ten bowl placements. Excluding one layout reversed the difference to +1.1 points. How much of that drop generalizes?</p></header>
+<h2>Compare matched camera views</h2>
+<p>Each trial shares its initial state with a 0° reference. Try excluding T1, where the black bowl starts next to a white bowl, then compare the two ways of moving the camera.</p>
+<div class="controls"><label>First frame <select id="filter"><option value="all">All pairs</option><option value="target">Bowl clear in both views</option><option value="both">Bowl and plate clear in both</option></select></label>
+<label>Exclude <select id="omit"><option value="-1">No layout</option></select></label></div>
+<figure>
+<div class="row cols"><span>View</span><span style="text-align:center">Change vs. 0°</span><span>Δ (pp)</span><span>Successes / n</span><span>Lost / gained</span></div>
+<div id="chart" aria-live="polite"></div>
+<figcaption class="note">Bars use the same ±10 point scale throughout. <span class="neg">Red indicates a decline</span> and <span class="pos">green an increase</span>. An em dash means no eligible pairs. A lost pair succeeds only at 0°, a gained pair only at the changed view.</figcaption>
+</figure>
+<p id="explain" class="note"></p>
+<h2>What the two movements reveal</h2>
+<p><strong>Yaw keeps the camera in place.</strong> At +10°, 17 baseline successes turned into failures and four failures turned into successes. In 16 of those 17 losses, the bowl was entirely outside the first external camera crop. The wrist view was still available.</p>
+<p><strong>Orbit moves the camera around the workspace.</strong> At −20°, seven successes became failures and two failures became successes. All seven lost pairs kept the bowl and plate in frame at the first observation. Five of those losses occurred in T1.</p>
+<p>These counts use all layouts. A fully framed object can still be occluded. The strict filter requires a full projection and an exact match between isolated and scene segmentation masks. Even one missing pixel excludes a pair. At +6° and +10° yaw the plate is always cropped, so the strict two-object comparison is undefined.</p>
+<h2>What the evidence supports</h2>
+<p>A 120-episode pilot motivated the expanded evaluation. Its 120 conditions repeat within the 1,800 scored episodes. Of ten nonzero views and three visibility rules, 28 of 30 planned comparisons had support. None passed the 5% Holm threshold across the family. This does not establish equivalence. Layout exclusions are exploratory.</p>
+<p>The estimated effect varied across layouts and visibility filters. Results concern one frozen OpenVLA-OFT checkpoint and ten variations of one pick-and-place skill. They cannot isolate the causal effect of visibility or predict real-world performance.</p>
+<footer>OpenVLA-OFT · 200 initial states · 1,600 matched comparisons<br>Analysis with AI assistance. <a href="https://github.com/moojink/openvla-oft">Model code</a> · <a href="https://github.com/Lifelong-Robot-Learning/LIBERO">Simulator</a></footer>
+<script>
+const rows=/*DATA*/;
+const select=document.getElementById('filter'), omit=document.getElementById('omit');
+for(let i=0;i<10;i++)omit.add(new Option('T'+i,i))
+function render(){
+ let body='', missing=0;
+ for(const [f,title] of [['yaw','Yaw · fixed camera center'],['orbit','Orbit · fixed workspace reference']]){
+  body+='<div class="group">'+title+'</div>';
+  for(const row of rows.filter(r=>r.family===f&&r.subset===select.value)){
+   const r=+omit.value<0?row:row.without[+omit.value],d=r.delta_pp;
+   const color=d<0?'neg':d>0?'pos':'';
+   if(!r.n)missing++;
+   const width=Math.abs(d)*5;
+   const bar=r.n?'<b class="'+color+'" style="background:currentColor;left:'+(d<0?50-width:50)+'%;width:'+width+'%"></b>':'';
+   body+='<div class="row"><span>'+(r.angle>0?'+':'')+r.angle+'°</span><span class="track">'+bar+'</span><span class="'+color+'">'+(r.n?(d>0?'+':'')+d.toFixed(1):'—')+'</span><span>'+(r.n?r.success+' / '+r.n:'—')+'</span><span>'+(r.n?r.lost+' / '+r.gained:'—')+'</span></div>';
+  }
+ }
+ document.getElementById('chart').innerHTML=body;
+ document.getElementById('explain').textContent=(missing?missing+' conditions have no eligible pairs. ':'')+'Each row pools eligible initial states. Filters change the denominator and can remove whole layouts. The notes below refer to the original sample.';
+}
+select.onchange=omit.onchange=render;
+render()
+</script></html>
